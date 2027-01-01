@@ -164,16 +164,16 @@ class UHubCtl(Backend):
         return "power" in port.group("status").split()
 
     @staticmethod
-    def _device(port: "re.Match") -> Device:
+    def _device(port: "re.Match") -> Optional[Device]:
         if port.group("vid") is None:
-            return Device()
+            return None
 
         return Device(int(port.group("vid"), 16), int(port.group("pid"), 16), port.group("description"))
 
     def discover_hubs(self) -> List[str]:
         return [match.group(2) for match in map(self.HUB_PATTERN.match, self.exec()) if match]
 
-    def get_devices(self, path: str) -> Dict[int, Device]:
+    def get_devices(self, path: str) -> Dict[int, Optional[Device]]:
         hubs = self._query_hubs(self._select(path), description=True)
 
         if path not in hubs:
@@ -181,7 +181,7 @@ class UHubCtl(Backend):
 
         return {number: self._device(port) for number, port in hubs[path].items()}
 
-    def get_device(self, path: str, port_number: int) -> Device:
+    def get_device(self, path: str, port_number: int) -> Optional[Device]:
         return self._device(self._query_port(path, port_number, description=True))
 
     def get_power(self, path: str, port_number: int) -> bool:

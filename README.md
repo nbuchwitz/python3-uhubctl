@@ -84,15 +84,16 @@ for hub in hubs:
     print(f"Found hub: {hub}")
 
     for port in hub.ports:
-        print(f"   Found port: {port}")
-        
-        # You can use the optional argument `cached_results=False` for each of 
-        # these 3 methods in order to invalidate the internal cache,
-        # which is used for performance reasons
-        print(f"      Description: {port.description()}")
-        print(f"      Vendor ID: {port.vendor_id()}")
-        print(f"      Product ID: {port.product_id()}")
+        device = port.device
+
+        if device is None:
+            print(f"   {port} is empty")
+        else:
+            print(f"   {port}: {device.vendor_id:04x}:{device.product_id:04x} {device.description}")
 ```
+
+`port.device` always queries the port. `port.vendor_id()`, `port.product_id()` and `port.description()` are
+cached unless called with `cached_results=False`.
 
 ## Errors
 

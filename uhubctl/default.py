@@ -5,7 +5,7 @@ import shutil
 import sys
 import warnings
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from . import utils
 from .backend import Backend, Device
@@ -84,10 +84,10 @@ class Auto(Backend):
     def discover_hubs(self) -> List[str]:
         return self.select().discover_hubs()
 
-    def get_devices(self, path: str) -> Dict[int, Device]:
+    def get_devices(self, path: str) -> Dict[int, Optional[Device]]:
         return self.select().get_devices(path)
 
-    def get_device(self, path: str, port_number: int) -> Device:
+    def get_device(self, path: str, port_number: int) -> Optional[Device]:
         return self.select().get_device(path, port_number)
 
     def get_power(self, path: str, port_number: int) -> bool:
