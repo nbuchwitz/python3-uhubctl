@@ -16,7 +16,8 @@ def demo_hub():
 def test_str(demo_hub: Hub, port_number: int):
     port = Port(demo_hub, port_number)
 
-    assert str(port) == f"USB Port {demo_hub.path}.{port_number}"
+    assert str(port) == f"USB Port {demo_hub.path}-{port_number}"
+    assert str(Port(Hub("1-1.4"), port_number)) == f"USB Port 1-1.4.{port_number}"
 
 
 @pytest.mark.parametrize("port_number", [randint(1, 20)])
@@ -64,6 +65,19 @@ def test_port_from_path():
 
         assert port.hub.path == path
         assert port.port_number == port_number
+
+
+def test_root_hub_port_from_path():
+    port = Port.from_path("1-2")
+
+    assert port.hub.path == "1"
+    assert port.port_number == 2
+
+
+@pytest.mark.parametrize("path", ["", "1", "1-", "1-1.a"])
+def test_invalid_port_path(path: str):
+    with pytest.raises(ValueError):
+        Port.from_path(path)
 
 
 def test_device_data(mock_hub: MockHub, fp: pytest_subprocess.FakeProcess):

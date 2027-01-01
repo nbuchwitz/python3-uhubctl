@@ -271,12 +271,17 @@ class Port:
         Returns:
             Port
         """
-        hub_path, port_id = path.rsplit(".", maxsplit=1)
+        # root hub ports have a dash, e.g. 1-1
+        match = re.fullmatch(r"(.+)[.-](\d+)", path)
+        if match is None:
+            raise ValueError(f"Invalid path of a port: {path}")
 
-        hub = Hub(hub_path, enumerate_ports=False)
-        port = hub.add_port(port_id)
+        hub = Hub(match.group(1), enumerate_ports=False)
+        port = hub.add_port(match.group(2))
 
         return port
 
     def __str__(self) -> str:
-        return f"USB Port {self.hub.path}.{self.port_number}"
+        separator = "." if "-" in self.hub.path else "-"
+
+        return f"USB Port {self.hub.path}{separator}{self.port_number}"
