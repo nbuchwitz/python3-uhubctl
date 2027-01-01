@@ -208,3 +208,36 @@ def test_nested_blocks(fake):
         assert port.status is False
 
     assert port.status is True
+
+
+def test_wait_for_device(fake, monkeypatch):
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) == 3:
+            fake.devices[1] = Device(1, 2, "Serial")
+
+    monkeypatch.setattr("time.sleep", sleep)
+
+    assert Port.from_path("1-1.1", backend=fake).wait_for_device() == Device(1, 2, "Serial")
+    assert len(sleeps) == 3
+
+
+@pytest.mark.parametrize("timeout,sleeps", [(0, []), (0.25, [0.1, 0.1, 0.05])])
+def test_wait_for_missing_device(fake, monkeypatch, timeout, sleeps):
+    now = [0.0]
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr("time.monotonic", lambda: now[0])
+    monkeypatch.setattr("time.sleep", sleep)
+
+    with pytest.raises(UsbHubError, match="No device at USB Port 1-1.1"):
+        Port.from_path("1-1.1", backend=fake).wait_for_device(timeout)
+
+    assert slept == pytest.approx(sleeps)
+    assert fake.calls == ["get_device"] * (len(sleeps) + 1)
