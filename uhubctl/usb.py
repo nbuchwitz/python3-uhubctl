@@ -2,7 +2,8 @@
 
 import re
 import time
-from typing import List, Optional, Type, TypeVar
+from contextlib import contextmanager
+from typing import ContextManager, Iterator, List, Optional, Type, TypeVar
 
 from . import default
 from .backend import Backend, Device
@@ -197,6 +198,27 @@ class Port:
             time.sleep(delay)
         finally:
             self.on()
+
+    @contextmanager
+    def __switched(self, status: bool) -> Iterator[None]:
+        previous = self.status
+        try:
+            self.status = status
+            yield
+        finally:
+            self.status = previous
+
+    def powered_on(self) -> ContextManager[None]:
+        """
+        Switch the port on for a with block and restore the previous status afterwards
+        """
+        return self.__switched(True)
+
+    def powered_off(self) -> ContextManager[None]:
+        """
+        Switch the port off for a with block and restore the previous status afterwards
+        """
+        return self.__switched(False)
 
     @property
     def device(self) -> Optional[Device]:

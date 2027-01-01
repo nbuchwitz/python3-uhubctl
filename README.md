@@ -75,6 +75,20 @@ print("Get port 1-1.1 status")
 print(port.status)
 ```
 
+In a test setup, use a `with` block. It restores the previous status, even if the test fails:
+
+```python
+from uhubctl import Port
+
+port = Port.from_path("1-1.1")
+
+with port.powered_off():
+    print("Port 1-1.1 is off")
+
+with port.powered_on():
+    print("Port 1-1.1 is on")
+```
+
 ## Device details
 
 ```python
