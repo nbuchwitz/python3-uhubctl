@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from typing import ContextManager, Iterator, List, Optional, Type, TypeVar
 
 from . import default
-from .backend import Backend, Device
+from .backend import Backend, Device, UsbHubError
 
 PortT = TypeVar("PortT", bound="Port")
 
@@ -229,6 +229,31 @@ class Port:
         self._remember(device)
 
         return device
+
+    def wait_for_device(self, timeout: float = 10) -> Device:
+        """
+        Wait until a device is attached, e.g. after the port was switched on
+
+        On a USB 2/3 hub, USB 3 devices have the path of the USB 3 half.
+
+        Arguments:
+            timeout: Seconds to wait before UsbHubError is raised
+
+        Returns:
+            Attached device
+        """
+        end = time.monotonic() + timeout
+
+        while True:
+            device = self.device
+            if device is not None:
+                return device
+
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                raise UsbHubError(f"No device at {self} after {timeout} seconds")
+
+            time.sleep(min(0.1, remaining))
 
     def _remember(self, device: Optional[Device]) -> None:
         self._cache = device

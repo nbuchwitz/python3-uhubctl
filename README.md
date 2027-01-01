@@ -86,8 +86,14 @@ with port.powered_off():
     print("Port 1-1.1 is off")
 
 with port.powered_on():
-    print("Port 1-1.1 is on")
+    device = port.wait_for_device(timeout=10)
+    print(f"Found {device.description}")
 ```
+
+`wait_for_device()` raises `UsbHubError` if no device shows up in time. On a USB 2/3 hub, USB 3 devices show
+up at the path of the USB 3 half.
+
+Do not switch the same port from several threads or processes at once.
 
 ## Device details
 
