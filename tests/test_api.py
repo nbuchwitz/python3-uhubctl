@@ -174,3 +174,37 @@ def test_subclass_from_path(fake):
     assert isinstance(port, MyPort)
     assert len(port.hub.ports) == 1
     assert port.hub.ports[0] is port
+
+
+@pytest.mark.parametrize("previous", [True, False])
+@pytest.mark.parametrize("name,status", [("powered_on", True), ("powered_off", False)])
+def test_switch_for_a_block(fake, previous, name, status):
+    fake.power[2] = previous
+    port = Port.from_path("1-1.2", backend=fake)
+
+    with getattr(port, name)():
+        assert port.status is status
+
+    assert port.status is previous
+
+
+def test_status_is_restored_after_an_error(fake):
+    port = Port.from_path("1-1.2", backend=fake)
+
+    with pytest.raises(RuntimeError):
+        with port.powered_off():
+            assert port.status is False
+            raise RuntimeError
+
+    assert port.status is True
+
+
+def test_nested_blocks(fake):
+    port = Port.from_path("1-1.2", backend=fake)
+
+    with port.powered_off():
+        with port.powered_on():
+            assert port.status is True
+        assert port.status is False
+
+    assert port.status is True
