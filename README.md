@@ -58,16 +58,18 @@ hub.add_port(1)
 ## Control ports
 
 ```python
-from uhubctl import Hub, Port
+from uhubctl import Port
 
-hub = Hub("1-1")
-port = hub.add_port(1)
+port = Port.from_path("1-1.1")
 
 print("Switch port 1-1.1 off")
-port.status = False
+port.off()
 
 print("Switch port 1-1.1 on")
-port.status = True
+port.on()
+
+print("Switch port 1-1.1 off and on again after 5 seconds")
+port.cycle(delay=5)
 
 print("Get port 1-1.1 status")
 print(port.status)
@@ -100,10 +102,10 @@ cached unless called with `cached_results=False`.
 `UsbHubError` is raised if uhubctl fails, the hub or port does not exist or the port did not switch.
 
 ```python
-from uhubctl import Hub, UsbHubError
+from uhubctl import Port, UsbHubError
 
 try:
-    Hub("1-1").add_port(1).status = False
+    Port.from_path("1-1.1").off()
 except UsbHubError as exc:
     print(f"Could not switch the port: {exc}")
 ```

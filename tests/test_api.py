@@ -55,3 +55,46 @@ def test_discovered_devices_are_cached(fake):
 
     assert [port.product_id() for port in hub.ports] == [None, 0xBEEF, None, None]
     assert fake.calls == ["get_devices"]
+
+
+def test_switch(fake):
+    port = Port.from_path("1-1.2", backend=fake)
+
+    port.off()
+    assert port.status is False
+    port.on()
+    assert port.status is True
+
+
+def test_cycle(fake, monkeypatch):
+    monkeypatch.setattr("time.sleep", fake.calls.append)
+
+    Port.from_path("1-1.2", backend=fake).cycle(delay=5)
+
+    assert fake.calls == [(2, False), 5, (2, True)]
+
+
+def test_failed_cycle(fake, monkeypatch):
+    def fail(path, port_number, status):
+        fake.power[port_number] = status
+        if not status:
+            raise UsbHubError("Only one half was switched off")
+
+    monkeypatch.setattr(fake, "set_power", fail)
+
+    with pytest.raises(UsbHubError, match="one half"):
+        Port.from_path("1-1.2", backend=fake).cycle()
+
+    assert fake.power[2] is True
+
+
+def test_interrupted_cycle(fake, monkeypatch):
+    def interrupt(_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("time.sleep", interrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        Port.from_path("1-1.2", backend=fake).cycle()
+
+    assert fake.power[2] is True

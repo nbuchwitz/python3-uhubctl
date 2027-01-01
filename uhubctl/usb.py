@@ -1,6 +1,7 @@
 """Representation classes and helper functions"""
 
 import re
+import time
 from typing import List, Optional
 
 from . import default
@@ -134,6 +135,31 @@ class Port:
     @status.setter
     def status(self, status: bool) -> None:
         self.hub.backend.set_power(self.hub.path, self.port_number, bool(status))
+
+    def on(self) -> None:  # pylint: disable=invalid-name
+        """
+        Switch the port on
+        """
+        self.status = True
+
+    def off(self) -> None:
+        """
+        Switch the port off
+        """
+        self.status = False
+
+    def cycle(self, delay: float = 2) -> None:
+        """
+        Switch the port off and on again
+
+        Arguments:
+            delay: Seconds to wait before the port is switched on
+        """
+        try:
+            self.off()
+            time.sleep(delay)
+        finally:
+            self.on()
 
     @property
     def device(self) -> Optional[Device]:
