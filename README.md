@@ -2,6 +2,15 @@
 
 This is a simple Python wrapper for [uhubctl](https://github.com/mvp/uhubctl)
 
+# Installation
+
+```shell
+pip install uhubctl
+```
+
+Requires Python 3.9 or later and [uhubctl](https://github.com/mvp/uhubctl#compiling), which has to be
+installed separately.
+
 # Examples
 
 ## Discover all usable USB hubs
@@ -20,7 +29,7 @@ for hub in hubs:
 
 ## Create hub and enumerate attached ports
 ```python
-import uhubctl
+from uhubctl import Hub
 
 hub = Hub("1-1", enumerate_ports=True)
 
@@ -81,6 +90,19 @@ for hub in hubs:
         print(f"      Product ID: {port.product_id()}")
 ```
 
+## Errors
+
+`UsbHubError` is raised if uhubctl fails, the hub or port does not exist or the port did not switch.
+
+```python
+from uhubctl import Hub, UsbHubError
+
+try:
+    Hub("1-1").add_port(1).status = False
+except UsbHubError as exc:
+    print(f"Could not switch the port: {exc}")
+```
+
 # FAQ
 
 ### How can I specify the path to ´uhubctl´
@@ -90,3 +112,5 @@ import uhubctl
 
 uhubctl.utils.UHUBCTL_BINARY = "sudo /usr/local/bin/uhubctl"
 ```
+
+Quote paths with spaces.

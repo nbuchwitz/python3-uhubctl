@@ -11,7 +11,7 @@ setup(
     license="MIT",
     url="https://github.com/nbuchwitz/python3-uhubctl",
     packages=["uhubctl"],
-    python_requires=">=3.5",
+    python_requires=">=3.9",
     classifiers=[
         "Programming Language :: Python :: 3",
         "License :: OSI Approved :: MIT License",
