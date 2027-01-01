@@ -1,6 +1,7 @@
 # Python wrapper for uhubctl
 
-This is a simple Python wrapper for [uhubctl](https://github.com/mvp/uhubctl)
+Switch the power of USB ports from Python, either with the Linux kernel or with
+[uhubctl](https://github.com/mvp/uhubctl).
 
 # Installation
 
@@ -8,8 +9,11 @@ This is a simple Python wrapper for [uhubctl](https://github.com/mvp/uhubctl)
 pip install uhubctl
 ```
 
-Requires Python 3.9 or later and [uhubctl](https://github.com/mvp/uhubctl#compiling), which has to be
-installed separately.
+Requires Python 3.9 or later. Systems other than Linux 6.0 or later also need
+[uhubctl](https://github.com/mvp/uhubctl#compiling), which has to be installed separately.
+
+Most hubs cannot switch the power of single ports. See the
+[list of supported hubs](https://github.com/mvp/uhubctl#compatible-usb-hubs).
 
 # Examples
 
@@ -103,6 +107,26 @@ except UsbHubError as exc:
     print(f"Could not switch the port: {exc}")
 ```
 
+# Kernel or uhubctl
+
+The kernel is used if it can switch ports, and uhubctl otherwise. If uhubctl is installed, it is also used
+
+- on a Raspberry Pi 4 or 5, as the kernel does not know which of their hubs belong together
+- if the user has no permission to switch the port with the kernel
+
+To choose one yourself, pass it to `Hub`, `discover_hubs` or `Port.from_path`:
+
+```python
+from uhubctl import Hub, Sysfs, UHubCtl
+
+hub = Hub("1-1", backend=Sysfs())
+other_hub = Hub("2-1", backend=UHubCtl())
+```
+
+Switching ports needs root or the [udev rules of uhubctl](https://github.com/mvp/uhubctl#linux-usb-permissions),
+which also cover the kernel. With the kernel, `discover_hubs()` also lists hubs without write access. It is
+unknown if they can switch the power, so their ports cannot be switched off.
+
 # FAQ
 
 ### How can I specify the path to `uhubctl`
@@ -116,7 +140,7 @@ hub = Hub("1-1", backend=backend)
 hubs = discover_hubs(backend=backend)
 ```
 
-The variable `uhubctl.utils.UHUBCTL_BINARY` still works, but is deprecated.
+The variable `uhubctl.utils.UHUBCTL_BINARY` is deprecated. Changing it also selects uhubctl.
 
 ### How can I change the timeout
 
@@ -125,3 +149,5 @@ uhubctl has 60 seconds to finish. Many unresponsive devices can take longer:
 ```python
 backend = UHubCtl(timeout=120)
 ```
+
+The kernel has no timeout.

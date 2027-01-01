@@ -9,7 +9,7 @@ from .backend import Backend, Device
 
 def discover_hubs(backend: Optional[Backend] = None) -> List["Hub"]:
     """
-    Return list of all by uhubctl supported USB hubs with their ports
+    Return list of all supported USB hubs with their ports
 
     Arguments:
         backend: Backend to access the hubs, selected automatically by default
@@ -26,7 +26,7 @@ def discover_hubs(backend: Optional[Backend] = None) -> List["Hub"]:
 
 class Hub:
     """
-    USB hub representation from uhubctl
+    USB hub representation
     """
 
     def __init__(self, path: str, enumerate_ports: bool = False, backend: Optional[Backend] = None) -> None:
@@ -106,7 +106,7 @@ class Hub:
 
 class Port:
     """
-    USB port representation from uhubctl
+    USB port representation
     """
 
     def __init__(self, hub: Hub, port_number: int, cache: Device = None):

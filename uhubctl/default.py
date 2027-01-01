@@ -1,13 +1,34 @@
 """Default backend"""
 
 import shlex
+import shutil
 import sys
 import warnings
+from pathlib import Path
 from typing import Dict, List
 
 from . import utils
 from .backend import Backend, Device
+from .sysfs import NoPermissionError, Sysfs
 from .utils import UHubCtl
+
+MODEL = Path("/sys/firmware/devicetree/base/model")
+
+
+def _has_uhubctl() -> bool:
+    return shutil.which("uhubctl") is not None
+
+
+def _needs_uhubctl() -> bool:
+    """
+    Check for boards where only uhubctl knows which hubs belong together
+    """
+    try:
+        model = MODEL.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+    return "Raspberry Pi 4 Model B" in model or "Raspberry Pi 5" in model
 
 
 def _warn_deprecated() -> None:
@@ -27,12 +48,13 @@ def _warn_deprecated() -> None:
 
 class Auto(Backend):
     """
-    Use uhubctl with the command in the deprecated variable UHUBCTL_BINARY
+    Use the Linux kernel if it can switch ports and uhubctl otherwise
     """
 
     def __init__(self) -> None:
         self._command = "uhubctl"
         self._uhubctl = UHubCtl()
+        self._sysfs = Sysfs()
 
     def _get_uhubctl(self) -> UHubCtl:
         if utils.UHUBCTL_BINARY != self._command:
@@ -48,7 +70,16 @@ class Auto(Backend):
         """
         Get the backend to use
         """
-        return self._get_uhubctl()
+        uhubctl = self._get_uhubctl()
+
+        # A custom command was set on purpose, e.g. to use sudo
+        if self._command != "uhubctl" or not self._sysfs.is_available():
+            return uhubctl
+
+        if _needs_uhubctl() and _has_uhubctl():
+            return uhubctl
+
+        return self._sysfs
 
     def discover_hubs(self) -> List[str]:
         return self.select().discover_hubs()
@@ -63,7 +94,16 @@ class Auto(Backend):
         return self.select().get_power(path, port_number)
 
     def set_power(self, path: str, port_number: int, status: bool) -> None:
-        self.select().set_power(path, port_number, status)
+        """
+        Switch a port, with uhubctl if the user has no permission for the kernel
+        """
+        try:
+            self.select().set_power(path, port_number, status)
+        except NoPermissionError:
+            if not _has_uhubctl():
+                raise
+
+            self._get_uhubctl().set_power(path, port_number, status)
 
 
 AUTO = Auto()
