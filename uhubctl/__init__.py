@@ -2,6 +2,7 @@
 
 from .usb import discover_hubs, Hub, Port
 from . import utils
-from .utils import UsbHubError
+from .backend import Backend, Device, UsbHubError
+from .utils import UHubCtl
 
-__all__ = ["discover_hubs", "Hub", "Port", "UsbHubError", "utils"]
+__all__ = ["discover_hubs", "Hub", "Port", "Backend", "Device", "UHubCtl", "UsbHubError", "utils"]

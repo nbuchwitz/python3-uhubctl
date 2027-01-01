@@ -105,12 +105,23 @@ except UsbHubError as exc:
 
 # FAQ
 
-### How can I specify the path to ´uhubctl´
+### How can I specify the path to `uhubctl`
 
 ```python
-import uhubctl
+from uhubctl import Hub, UHubCtl, discover_hubs
 
-uhubctl.utils.UHUBCTL_BINARY = "sudo /usr/local/bin/uhubctl"
+backend = UHubCtl(["sudo", "/usr/local/bin/uhubctl"])
+
+hub = Hub("1-1", backend=backend)
+hubs = discover_hubs(backend=backend)
 ```
 
-Quote paths with spaces.
+The variable `uhubctl.utils.UHUBCTL_BINARY` still works, but is deprecated.
+
+### How can I change the timeout
+
+uhubctl has 60 seconds to finish. Many unresponsive devices can take longer:
+
+```python
+backend = UHubCtl(timeout=120)
+```
