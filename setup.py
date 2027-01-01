@@ -7,7 +7,7 @@ with open("README.md", encoding="utf-8") as readme:
 
 setup(
     name="uhubctl",
-    version="0.2.0",
+    version="0.3.0",
     author="Nicolai Buchwitz",
     author_email="nb@tipi-net.de",
     description="Switch the power of USB ports with the Linux kernel or uhubctl",
