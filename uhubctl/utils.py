@@ -1,8 +1,7 @@
 """Utilities around uhubctl binary"""
 
+import re
 import subprocess
-
-from packaging import version
 
 UHUBCTL_BINARY = "uhubctl"
 
@@ -18,15 +17,24 @@ class UHubCtl:
 
             result = subprocess.run(cmd, capture_output=True, text=True, check=True)
 
-            cls._version = result.stdout.split("-", maxsplit=1)[0]
+            cls._version = result.stdout.split("-", maxsplit=1)[0].strip()
 
         return cls._version
+
+    @classmethod
+    def supports_nodesc(cls) -> bool:
+        """
+        Check for -N (skip device descriptions), added in uhubctl 2.5.0
+        """
+        match = re.match(r"(\d+)\.(\d+)", cls.version())
+
+        return match is not None and (int(match.group(1)), int(match.group(2))) >= (2, 5)
 
     @classmethod
     def exec(cls, args: list = None, description: bool = False) -> list:
         cmd = UHUBCTL_BINARY.split(" ")
 
-        if not description and version.parse(cls.version()) >= version.parse("2.5.0"):
+        if not description and cls.supports_nodesc():
             cmd.append("-N")
 
         if args is not None:
