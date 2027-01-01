@@ -1,11 +1,11 @@
 import pytest
 
 import helper
-from uhubctl import utils
+from uhubctl import default, utils
 
 
 @pytest.fixture(autouse=True)
 def reset_uhubctl(monkeypatch):
-    """Reset the binary and its cached version for each test"""
+    """Reset the default backend for each test"""
     monkeypatch.setattr(utils, "UHUBCTL_BINARY", "uhubctl")
-    monkeypatch.setattr(utils.UHubCtl, "_version", None)
+    monkeypatch.setattr(default, "AUTO", default.Auto())

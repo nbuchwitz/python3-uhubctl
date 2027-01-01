@@ -1,31 +1,27 @@
 """Representation classes and helper functions"""
 
 import re
-from typing import List, Optional, Tuple
+from typing import List, Optional
 
-from .utils import UHubCtl, UsbHubError
+from . import default
+from .backend import Backend, Device
 
 
-def discover_hubs() -> List["Hub"]:
+def discover_hubs(backend: Optional[Backend] = None) -> List["Hub"]:
     """
     Return list of all by uhubctl supported USB hubs with their ports
+
+    Arguments:
+        backend: Backend to access the hubs, selected automatically by default
 
     Returns:
         List of hubs
 
     """
-    hubs = []
+    if backend is None:
+        backend = default.AUTO
 
-    pattern = re.compile(r"Current status for hub ([\.\d-]+)")
-
-    for line in UHubCtl.exec():
-        regex = pattern.match(line)
-
-        if regex:
-            hub = Hub(regex.group(1), enumerate_ports=True)
-            hubs.append(hub)
-
-    return hubs
+    return [Hub(path, enumerate_ports=True, backend=backend) for path in backend.discover_hubs()]
 
 
 class Hub:
@@ -33,13 +29,14 @@ class Hub:
     USB hub representation from uhubctl
     """
 
-    def __init__(self, path: str, enumerate_ports: bool = False) -> None:
+    def __init__(self, path: str, enumerate_ports: bool = False, backend: Optional[Backend] = None) -> None:
         """
         Create new hub instance
 
         Arguments:
             path: USB hub path identifier
             enumerate_ports: Automatically enumerate ports
+            backend: Backend to access the hub, selected automatically by default
         """
         # uhubctl selects all hubs if the path is empty
         if not str(path).strip():
@@ -47,6 +44,7 @@ class Hub:
 
         self.path: str = str(path)
         self.ports: List[Port] = []
+        self.backend: Backend = default.AUTO if backend is None else backend
 
         if enumerate_ports:
             self.discover_ports()
@@ -95,47 +93,12 @@ class Hub:
 
         return None
 
-    def query(self, args: list = None, description: bool = False, section: str = "Current") -> List[str]:
-        """
-        Run uhubctl for this hub
-
-        uhubctl also prints the other half of a USB 2/3 hub, which is skipped here.
-
-        Arguments:
-            args: Additional arguments for uhubctl
-            description: Query the description of attached devices
-            section: "Current" status or "New" status after an action
-
-        Returns:
-            Port status lines
-        """
-        pattern = re.compile(r"(Current|New) status for hub ([\.\d-]+)")
-        lines = []
-        found = False
-        selected = False
-
-        for line in UHubCtl.exec(["-l", self.path] + (args or []), description=description):
-            regex = pattern.match(line)
-
-            if regex:
-                selected = regex.groups() == (section, self.path)
-                found = found or selected
-            elif selected and Port.PORT_PATTERN.match(line):
-                lines.append(line)
-
-        if not found:
-            raise UsbHubError(f"uhubctl did not return the status of hub {self.path}")
-
-        return lines
-
     def discover_ports(self) -> None:
         """
         Discover ports for this hub instance
         """
-        for line in self.query(description=True):
-            # create Port object and pre-populate cache with line from autodiscovery
-            port = Port(self, Port.PORT_PATTERN.match(line).group("port"), cache=line)
-            self.ports.append(port)
+        for port_number, device in self.backend.get_devices(self.path).items():
+            self.ports.append(Port(self, port_number, cache=device))
 
     def __str__(self) -> str:
         return f"USB Hub {self.path}"
@@ -146,80 +109,39 @@ class Port:
     USB port representation from uhubctl
     """
 
-    PORT_PATTERN = re.compile(
-        r"  Port (?P<port>\d+): [0-9a-f]{4}(?P<status>[^\[]*?)"
-        r"(?:\s*\[(?:(?P<vid>[0-9a-f]{4}):(?P<pid>[0-9a-f]{4})\s?(?P<description>.*))?\])?\s*$"
-    )
-
-    def __init__(self, hub: Hub, port_number: int, cache: str = None):
+    def __init__(self, hub: Hub, port_number: int, cache: Device = None):
         """
         Create new port instance
 
         Arguments:
             hub: Hub to attach port to
             port_number: Number of port to create
+            cache: Attached device, if already known
 
         """
         self.hub = hub
         self.port_number = int(port_number)
         self._cache = cache
 
-    def __find(self, lines: List[str]) -> Tuple[str, "re.Match"]:
-        """
-        Find the status line of this port
-        """
-        for line in lines:
-            reg = self.PORT_PATTERN.match(line)
-
-            if reg and int(reg.group("port")) == self.port_number:
-                return line, reg
-
-        raise UsbHubError(f"uhubctl did not return the status of port {self.port_number} of hub {self.hub.path}")
-
-    def __power(self, lines: List[str]) -> bool:
-        """
-        Get the power status of this port
-        """
-        _, reg = self.__find(lines)
-
-        return "power" in reg.group("status").split()
-
     @property
     def status(self) -> bool:
         """
         Port power status
         """
-        return self.__power(self.hub.query(["-p", str(self.port_number)]))
+        return self.hub.backend.get_power(self.hub.path, self.port_number)
 
     @status.setter
     def status(self, status: bool) -> None:
-        action = "on" if status else "off"
-        lines = self.hub.query(["-p", str(self.port_number), "-a", action], section="New")
+        self.hub.backend.set_power(self.hub.path, self.port_number, bool(status))
 
-        # uhubctl does not fail if the hub ignores the request
-        if self.__power(lines) != bool(status):
-            raise UsbHubError(f"Port {self.port_number} of hub {self.hub.path} could not be switched {action}")
-
-    def __attribute(self, name: str, cache: bool = True, result_filter: callable = None) -> str:
+    def __device(self, cached_results: bool) -> Device:
         """
-        Get attribute from regexp parsed status string
+        Get the attached device, from the cache if possible as fetching is slow
         """
+        if not cached_results or self._cache is None:
+            self._cache = self.hub.backend.get_device(self.hub.path, self.port_number)
 
-        if name not in ("port", "status", "vid", "pid", "description"):
-            raise AttributeError(name)
-
-        # use cache for port details if possible (fetching is slow)
-        if cache and self._cache is not None:
-            lines = [self._cache]
-        else:
-            lines = self.hub.query(["-p", str(self.port_number)], description=True)
-
-        self._cache, reg = self.__find(lines)
-
-        if callable(result_filter):
-            return result_filter(reg.group(name))
-
-        return reg.group(name)
+        return self._cache
 
     def description(self, cached_results=True) -> str:
         """
@@ -232,7 +154,7 @@ class Port:
             Device description of the attached device
         """
 
-        return self.__attribute("description", cached_results)
+        return self.__device(cached_results).description
 
     def vendor_id(self, cached_results=True) -> int:
         """
@@ -245,7 +167,7 @@ class Port:
             USB vendor id of the attached device
         """
 
-        return self.__attribute("vid", cached_results, lambda x: int(x, 16) if x is not None else None)
+        return self.__device(cached_results).vendor_id
 
     def product_id(self, cached_results=True) -> int:
         """
@@ -258,15 +180,16 @@ class Port:
             USB product id of the attached device
         """
 
-        return self.__attribute("pid", cached_results, lambda x: int(x, 16) if x is not None else None)
+        return self.__device(cached_results).product_id
 
     @staticmethod
-    def from_path(path: str):
+    def from_path(path: str, backend: Optional[Backend] = None):
         """
         Create new port instance from USB path
 
         Arguments:
             path: USB path
+            backend: Backend to access the hub, selected automatically by default
 
         Returns:
             Port
@@ -276,7 +199,7 @@ class Port:
         if match is None:
             raise ValueError(f"Invalid path of a port: {path}")
 
-        hub = Hub(match.group(1), enumerate_ports=False)
+        hub = Hub(match.group(1), enumerate_ports=False, backend=backend)
         port = hub.add_port(match.group(2))
 
         return port
