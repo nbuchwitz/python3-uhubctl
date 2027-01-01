@@ -8,14 +8,6 @@ import uhubctl
 from uhubctl import Hub
 
 
-def test_empty_hub():
-    hub_path = "1-2"
-    hub = Hub(hub_path, enumerate_ports=False)
-
-    assert hub.path == hub_path
-    assert hub.ports == []
-
-
 def test_wrong_or_missing_parameter():
     with pytest.raises(TypeError):
         Hub()

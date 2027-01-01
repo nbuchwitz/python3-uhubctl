@@ -31,11 +31,11 @@ for hub in hubs:
         print(f"   Found port: {port}")
 ```
 
-## Create hub and enumerate attached ports
+## Ports of a hub
 ```python
 from uhubctl import Hub
 
-hub = Hub("1-1", enumerate_ports=True)
+hub = Hub("1-1")
 
 # Iterate all ports
 for port in hub.ports:
@@ -46,10 +46,10 @@ port_2 = hub.find_port(2)
 print(f"The status of port 2 is {port_2.status}")
 ```
 
-## Manually specify hub and port
+The ports are discovered on first use. To use only some of them, add them first:
 
 ```python
-from uhubctl import Hub, Port
+from uhubctl import Hub
 
 hub = Hub("1-1")
 hub.add_port(1)

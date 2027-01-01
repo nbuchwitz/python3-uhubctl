@@ -36,7 +36,7 @@ class Hub:
 
         Arguments:
             path: USB hub path identifier
-            enumerate_ports: Automatically enumerate ports
+            enumerate_ports: Enumerate ports now instead of on first use
             backend: Backend to access the hub, selected automatically by default
         """
         # uhubctl selects all hubs if the path is empty
@@ -44,15 +44,26 @@ class Hub:
             raise ValueError("Path of the hub is empty")
 
         self.path: str = str(path)
-        self.ports: List[Port] = []
+        self._ports: List[Port] = []
+        self._has_ports = False
         self.backend: Backend = default.AUTO if backend is None else backend
 
         if enumerate_ports:
             self.discover_ports()
 
+    @property
+    def ports(self) -> List["Port"]:
+        """
+        Ports of this hub, discovered on first use unless some were added
+        """
+        if not self._has_ports:
+            self.discover_ports()
+
+        return self._ports
+
     def add_port(self, port_number: int) -> "Port":
         """
-        Add port to hub by port number
+        Add port to hub by port number, or get it if already added
 
         Arguments:
             port_number: Indentification number of port
@@ -62,9 +73,18 @@ class Hub:
 
         """
         port = Port(self, port_number)
-        self.ports.append(port)
+
+        for known_port in self._ports:
+            if known_port.port_number == port.port_number:
+                return known_port
+
+        self._attach(port)
 
         return port
+
+    def _attach(self, port: "Port") -> None:
+        self._ports.append(port)
+        self._has_ports = True
 
     def add_ports(self, first_port: int, last_port: int):
         """
@@ -98,7 +118,10 @@ class Hub:
         """
         Discover ports for this hub instance
         """
-        for port_number, device in self.backend.get_devices(self.path).items():
+        devices = self.backend.get_devices(self.path)
+        self._has_ports = True
+
+        for port_number, device in devices.items():
             port = self.add_port(port_number)
             port._remember(device)  # pylint: disable=protected-access
 
