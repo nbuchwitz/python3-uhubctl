@@ -163,3 +163,14 @@ def test_compare_and_repr(fake):
     assert port != Port.from_path("1-2.2")
     assert Hub("1-1") == Hub("1-1", backend=fake)
     assert Hub("1-1") != "1-1"
+
+
+def test_subclass_from_path(fake):
+    class MyPort(Port):
+        pass
+
+    port = MyPort.from_path("1-1.2", backend=fake)
+
+    assert isinstance(port, MyPort)
+    assert len(port.hub.ports) == 1
+    assert port.hub.ports[0] is port

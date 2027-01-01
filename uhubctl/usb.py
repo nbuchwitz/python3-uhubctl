@@ -2,10 +2,12 @@
 
 import re
 import time
-from typing import List, Optional
+from typing import List, Optional, Type, TypeVar
 
 from . import default
 from .backend import Backend, Device
+
+PortT = TypeVar("PortT", bound="Port")
 
 
 def discover_hubs(backend: Optional[Backend] = None) -> List["Hub"]:
@@ -86,7 +88,7 @@ class Hub:
         self._ports.append(port)
         self._has_ports = True
 
-    def add_ports(self, first_port: int, last_port: int):
+    def add_ports(self, first_port: int, last_port: int) -> None:
         """
         Add multiple ports to hub
 
@@ -261,8 +263,8 @@ class Port:
 
         return None if device is None else device.product_id
 
-    @staticmethod
-    def from_path(path: str, backend: Optional[Backend] = None):
+    @classmethod
+    def from_path(cls: Type[PortT], path: str, backend: Optional[Backend] = None) -> PortT:
         """
         Create new port instance from USB path
 
@@ -278,8 +280,8 @@ class Port:
         if match is None:
             raise ValueError(f"Invalid path of a port: {path}")
 
-        hub = Hub(match.group(1), enumerate_ports=False, backend=backend)
-        port = hub.add_port(match.group(2))
+        port = cls(Hub(match.group(1), backend=backend), int(match.group(2)))
+        port.hub._attach(port)  # pylint: disable=protected-access
 
         return port
 
