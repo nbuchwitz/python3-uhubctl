@@ -62,7 +62,10 @@ class MockHub(uhubctl.Hub):
 
             stdout += "]"
 
-        fp.register(["uhubctl", "-l", self.path, "-p", str(port_number)], stdout=stdout)
+        fp.register(
+            ["uhubctl", "-l", self.path, "-p", str(port_number)],
+            stdout=[f"Current status for hub {self.path} [0424:9512]", stdout],
+        )
 
     def cmd(
         self, fp: pytest_subprocess.FakeProcess, port_number: int = None, new_status: bool = None, n_arg: bool = True
@@ -86,7 +89,7 @@ class MockHub(uhubctl.Hub):
             cmd.append(self.__status(new_status))
 
             stdout.append("Sent power on request".encode())
-            stdout += self.__stdout("New", port_filter=port_number - 1)
+            stdout += self.__stdout("New", port_filter=port_number)
 
         fp.register(cmd, stdout=stdout)
         fp.register(["uhubctl", "-v"], stdout="2.5.0")

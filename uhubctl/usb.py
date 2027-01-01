@@ -1,9 +1,9 @@
 """Representation classes and helper functions"""
 
 import re
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from .utils import UHubCtl
+from .utils import UHubCtl, UsbHubError
 
 
 def discover_hubs() -> List["Hub"]:
@@ -41,6 +41,10 @@ class Hub:
             path: USB hub path identifier
             enumerate_ports: Automatically enumerate ports
         """
+        # uhubctl selects all hubs if the path is empty
+        if not str(path).strip():
+            raise ValueError("Path of the hub is empty")
+
         self.path: str = str(path)
         self.ports: List[Port] = []
 
@@ -91,17 +95,47 @@ class Hub:
 
         return None
 
+    def query(self, args: list = None, description: bool = False, section: str = "Current") -> List[str]:
+        """
+        Run uhubctl for this hub
+
+        uhubctl also prints the other half of a USB 2/3 hub, which is skipped here.
+
+        Arguments:
+            args: Additional arguments for uhubctl
+            description: Query the description of attached devices
+            section: "Current" status or "New" status after an action
+
+        Returns:
+            Port status lines
+        """
+        pattern = re.compile(r"(Current|New) status for hub ([\.\d-]+)")
+        lines = []
+        found = False
+        selected = False
+
+        for line in UHubCtl.exec(["-l", self.path] + (args or []), description=description):
+            regex = pattern.match(line)
+
+            if regex:
+                selected = regex.groups() == (section, self.path)
+                found = found or selected
+            elif selected and Port.PORT_PATTERN.match(line):
+                lines.append(line)
+
+        if not found:
+            raise UsbHubError(f"uhubctl did not return the status of hub {self.path}")
+
+        return lines
+
     def discover_ports(self) -> None:
         """
         Discover ports for this hub instance
         """
-        for line in UHubCtl.exec(["-l", self.path], description=True):
-            regex = Port.PORT_PATTERN.match(line)
-
-            if regex:
-                # create Port object and pre-populate cache with line from autodiscovery
-                port = Port(self, regex.group("port"), cache=line)
-                self.ports.append(port)
+        for line in self.query(description=True):
+            # create Port object and pre-populate cache with line from autodiscovery
+            port = Port(self, Port.PORT_PATTERN.match(line).group("port"), cache=line)
+            self.ports.append(port)
 
     def __str__(self) -> str:
         return f"USB Hub {self.path}"
@@ -130,37 +164,41 @@ class Port:
         self.port_number = int(port_number)
         self._cache = cache
 
+    def __find(self, lines: List[str]) -> Tuple[str, "re.Match"]:
+        """
+        Find the status line of this port
+        """
+        for line in lines:
+            reg = self.PORT_PATTERN.match(line)
+
+            if reg and int(reg.group("port")) == self.port_number:
+                return line, reg
+
+        raise UsbHubError(f"uhubctl did not return the status of port {self.port_number} of hub {self.hub.path}")
+
+    def __power(self, lines: List[str]) -> bool:
+        """
+        Get the power status of this port
+        """
+        _, reg = self.__find(lines)
+
+        return "power" in reg.group("status").split()
+
     @property
     def status(self) -> bool:
         """
         Port power status
         """
-        status = None
-
-        args = ["-l", self.hub.path, "-p", str(self.port_number)]
-        for line in UHubCtl.exec(args):
-            reg = self.PORT_PATTERN.match(line)
-
-            if reg:
-                if int(reg.group("port")) != self.port_number:
-                    continue
-                status = "power" in reg.group("status").split()
-
-        if status is None:
-            raise Exception()
-
-        return status
+        return self.__power(self.hub.query(["-p", str(self.port_number)]))
 
     @status.setter
     def status(self, status: bool) -> None:
-        args = ["-l", self.hub.path, "-p", str(self.port_number), "-a"]
+        action = "on" if status else "off"
+        lines = self.hub.query(["-p", str(self.port_number), "-a", action], section="New")
 
-        if status:
-            args.append("on")
-        else:
-            args.append("off")
-
-        UHubCtl.exec(args)
+        # uhubctl does not fail if the hub ignores the request
+        if self.__power(lines) != bool(status):
+            raise UsbHubError(f"Port {self.port_number} of hub {self.hub.path} could not be switched {action}")
 
     def __attribute(self, name: str, cache: bool = True, result_filter: callable = None) -> str:
         """
@@ -174,24 +212,14 @@ class Port:
         if cache and self._cache is not None:
             lines = [self._cache]
         else:
-            args = ["-l", self.hub.path, "-p", str(self.port_number)]
-            lines = UHubCtl.exec(args, description=True)
+            lines = self.hub.query(["-p", str(self.port_number)], description=True)
 
-        for line in lines:
-            reg = self.PORT_PATTERN.match(line)
+        self._cache, reg = self.__find(lines)
 
-            if reg:
-                if int(reg.group("port")) != self.port_number:
-                    continue
+        if callable(result_filter):
+            return result_filter(reg.group(name))
 
-                self._cache = line
-
-                if callable(result_filter):
-                    return result_filter(reg.group(name))
-                else:
-                    return reg.group(name)
-
-        return None
+        return reg.group(name)
 
     def description(self, cached_results=True) -> str:
         """
