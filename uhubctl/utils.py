@@ -1,23 +1,57 @@
 """Utilities around uhubctl binary"""
 
 import re
+import shlex
 import subprocess
 
 UHUBCTL_BINARY = "uhubctl"
+
+# Seconds to wait for uhubctl, None for no limit
+TIMEOUT = 60
+
+
+class UsbHubError(Exception):
+    """uhubctl failed or returned an unexpected result"""
 
 
 class UHubCtl:
     _version = None
 
+    @staticmethod
+    def _run(args: list) -> str:
+        """
+        Run uhubctl and return its output
+        """
+        cmd = shlex.split(UHUBCTL_BINARY) + args
+
+        # subprocess.run() would wait for uhubctl even after a timeout. We can't kill it if it runs
+        # with sudo or hangs in the kernel.
+        # pylint: disable-next=consider-using-with
+        process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            stdout, stderr = process.communicate(timeout=TIMEOUT)
+        except subprocess.TimeoutExpired as exc:
+            try:
+                process.kill()
+                process.wait(timeout=1)
+            except (PermissionError, subprocess.TimeoutExpired):
+                pass
+            raise UsbHubError(f"uhubctl did not finish within {TIMEOUT} seconds") from exc
+
+        if process.returncode != 0:
+            message = stderr.decode(errors="replace")
+
+            if message.startswith("No compatible devices detected"):
+                return ""
+
+            raise UsbHubError(f"uhubctl failed: {message}")
+
+        return stdout.decode(errors="replace")
+
     @classmethod
     def version(cls) -> str:
         if cls._version is None:
-            cmd = UHUBCTL_BINARY.split(" ")
-            cmd.append("-v")
-
-            result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-
-            cls._version = result.stdout.split("-", maxsplit=1)[0].strip()
+            cls._version = cls._run(["-v"]).split("-", maxsplit=1)[0].strip()
 
         return cls._version
 
@@ -32,7 +66,7 @@ class UHubCtl:
 
     @classmethod
     def exec(cls, args: list = None, description: bool = False) -> list:
-        cmd = UHUBCTL_BINARY.split(" ")
+        cmd = []
 
         if not description and cls.supports_nodesc():
             cmd.append("-N")
@@ -40,15 +74,6 @@ class UHubCtl:
         if args is not None:
             cmd += args
 
-        try:
-            result = subprocess.run(cmd, capture_output=True, check=True)
-            stdout = result.stdout.decode()
+        stdout = cls._run(cmd)
 
-            return stdout.split("\n")
-        except subprocess.CalledProcessError as exc:
-            stderr = exc.stderr.decode()
-
-            if stderr.startswith("No compatible devices detected"):
-                return []
-
-            raise Exception(f"uhubctl failed: {stderr}") from exc
+        return stdout.split("\n") if stdout else []
