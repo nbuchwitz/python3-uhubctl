@@ -22,12 +22,11 @@ jobs:
     - name: Install dependencies
       run: >-
         python -m
-        pip install pylint black
+        pip install pylint black setuptools
         --user
 
     - name: Check coding style
       run: black --check tests uhubctl
 
     - name: Analysing the code with pylint
-      run: |
-        find . -name '*.py' -exec pylint {} \;
+      run: python -m pylint uhubctl setup.py
