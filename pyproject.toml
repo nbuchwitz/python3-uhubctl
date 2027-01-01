@@ -2,6 +2,9 @@
 line-length = 120
 include = '\.pyi?$'
 
+[tool.pylint.format]
+max-line-length = 120
+
 [build-system]
 requires = ["setuptools<64; python_version < '3.12'",
             "setuptools>=64; python_version >= '3.12'",

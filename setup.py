@@ -1,4 +1,9 @@
+"""Packaging of uhubctl"""
+
 from setuptools import setup
+
+with open("README.md", encoding="utf-8") as readme:
+    long_description = readme.read()
 
 setup(
     name="uhubctl",
@@ -6,7 +11,7 @@ setup(
     author="Nicolai Buchwitz",
     author_email="nb@tipi-net.de",
     description="Switch the power of USB ports with the Linux kernel or uhubctl",
-    long_description=open("README.md").read(),
+    long_description=long_description,
     long_description_content_type="text/markdown",
     license="MIT",
     url="https://github.com/nbuchwitz/python3-uhubctl",
