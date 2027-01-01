@@ -10,12 +10,12 @@ class UsbHubError(Exception):
 
 class Device(NamedTuple):
     """
-    USB device attached to a port, all fields are None for an empty port
+    USB device attached to a port
     """
 
-    vendor_id: Optional[int] = None
-    product_id: Optional[int] = None
-    description: Optional[str] = None
+    vendor_id: int
+    product_id: int
+    description: str
 
 
 class Backend(ABC):
@@ -32,15 +32,15 @@ class Backend(ABC):
         """
 
     @abstractmethod
-    def get_devices(self, path: str) -> Dict[int, Device]:
+    def get_devices(self, path: str) -> Dict[int, Optional[Device]]:
         """
-        Get all ports of a hub with their devices
+        Get all ports of a hub with their devices, None for empty ports
         """
 
     @abstractmethod
-    def get_device(self, path: str, port_number: int) -> Device:
+    def get_device(self, path: str, port_number: int) -> Optional[Device]:
         """
-        Get the device attached to a port
+        Get the device attached to a port, None if it is empty
         """
 
     @abstractmethod

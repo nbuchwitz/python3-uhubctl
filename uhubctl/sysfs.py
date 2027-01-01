@@ -138,7 +138,7 @@ def _is_on(port: Path) -> bool:
         raise UsbHubError(f"Could not read the status of {port.name}: {exc.strerror}") from exc
 
 
-def _device(port: Path) -> Device:
+def _device(port: Path) -> Optional[Device]:
     device = port / "device"
 
     try:
@@ -147,7 +147,7 @@ def _device(port: Path) -> Device:
         names = [_read(device / name) for name in ("manufacturer", "product", "serial")]
     except (OSError, ValueError):
         # empty port, or the device was just removed
-        return Device()
+        return None
 
     return Device(vendor_id, product_id, " ".join(name for name in names if name))
 
@@ -197,10 +197,10 @@ class Sysfs(Backend):
 
         return sorted(hubs, key=lambda path: [int(number) for number in re.split("[.-]", path)])
 
-    def get_devices(self, path: str) -> Dict[int, Device]:
+    def get_devices(self, path: str) -> Dict[int, Optional[Device]]:
         return {number: _device(port) for number, port in _find_hub(path).items()}
 
-    def get_device(self, path: str, port_number: int) -> Device:
+    def get_device(self, path: str, port_number: int) -> Optional[Device]:
         return _device(_find_port(path, port_number))
 
     def get_power(self, path: str, port_number: int) -> bool:

@@ -98,7 +98,8 @@ class Hub:
         Discover ports for this hub instance
         """
         for port_number, device in self.backend.get_devices(self.path).items():
-            self.ports.append(Port(self, port_number, cache=device))
+            port = self.add_port(port_number)
+            port._remember(device)  # pylint: disable=protected-access
 
     def __str__(self) -> str:
         return f"USB Hub {self.path}"
@@ -109,19 +110,19 @@ class Port:
     USB port representation
     """
 
-    def __init__(self, hub: Hub, port_number: int, cache: Device = None):
+    def __init__(self, hub: Hub, port_number: int) -> None:
         """
         Create new port instance
 
         Arguments:
             hub: Hub to attach port to
             port_number: Number of port to create
-            cache: Attached device, if already known
 
         """
         self.hub = hub
         self.port_number = int(port_number)
-        self._cache = cache
+        self._cache: Optional[Device] = None
+        self._is_cached = False
 
     @property
     def status(self) -> bool:
@@ -134,16 +135,27 @@ class Port:
     def status(self, status: bool) -> None:
         self.hub.backend.set_power(self.hub.path, self.port_number, bool(status))
 
-    def __device(self, cached_results: bool) -> Device:
+    @property
+    def device(self) -> Optional[Device]:
+        """
+        Attached device, None if the port is empty
+        """
+        device = self.hub.backend.get_device(self.hub.path, self.port_number)
+        self._remember(device)
+
+        return device
+
+    def _remember(self, device: Optional[Device]) -> None:
+        self._cache = device
+        self._is_cached = True
+
+    def __cached_device(self, cached_results: bool) -> Optional[Device]:
         """
         Get the attached device, from the cache if possible as fetching is slow
         """
-        if not cached_results or self._cache is None:
-            self._cache = self.hub.backend.get_device(self.hub.path, self.port_number)
+        return self._cache if cached_results and self._is_cached else self.device
 
-        return self._cache
-
-    def description(self, cached_results=True) -> str:
+    def description(self, cached_results: bool = True) -> Optional[str]:
         """
         Attached device description
 
@@ -154,9 +166,11 @@ class Port:
             Device description of the attached device
         """
 
-        return self.__device(cached_results).description
+        device = self.__cached_device(cached_results)
 
-    def vendor_id(self, cached_results=True) -> int:
+        return None if device is None else device.description
+
+    def vendor_id(self, cached_results: bool = True) -> Optional[int]:
         """
         Attached device USB vendor id
 
@@ -167,9 +181,11 @@ class Port:
             USB vendor id of the attached device
         """
 
-        return self.__device(cached_results).vendor_id
+        device = self.__cached_device(cached_results)
 
-    def product_id(self, cached_results=True) -> int:
+        return None if device is None else device.vendor_id
+
+    def product_id(self, cached_results: bool = True) -> Optional[int]:
         """
         Attached device USB product id
 
@@ -180,7 +196,9 @@ class Port:
             USB product id of the attached device
         """
 
-        return self.__device(cached_results).product_id
+        device = self.__cached_device(cached_results)
+
+        return None if device is None else device.product_id
 
     @staticmethod
     def from_path(path: str, backend: Optional[Backend] = None):
