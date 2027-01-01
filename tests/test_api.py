@@ -152,3 +152,14 @@ def test_failed_discovery_is_repeated(fake, monkeypatch):
             hub.ports  # pylint: disable=pointless-statement
 
     assert len(hub.ports) == 4
+
+
+def test_compare_and_repr(fake):
+    port = Port.from_path("1-1.2")
+
+    assert repr(port) == "Port(Hub('1-1'), 2)"
+    assert port == Hub("1-1", backend=fake).find_port(2)
+    assert len({port, Port.from_path("1-1.2"), Port.from_path("1-1.3")}) == 2
+    assert port != Port.from_path("1-2.2")
+    assert Hub("1-1") == Hub("1-1", backend=fake)
+    assert Hub("1-1") != "1-1"

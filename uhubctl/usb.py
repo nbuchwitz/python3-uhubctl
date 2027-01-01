@@ -128,6 +128,18 @@ class Hub:
     def __str__(self) -> str:
         return f"USB Hub {self.path}"
 
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.path!r})"
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Hub):
+            return NotImplemented
+
+        return self.path == other.path
+
+    def __hash__(self) -> int:
+        return hash(self.path)
+
 
 class Port:
     """
@@ -275,3 +287,15 @@ class Port:
         separator = "." if "-" in self.hub.path else "-"
 
         return f"USB Port {self.hub.path}{separator}{self.port_number}"
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.hub!r}, {self.port_number})"
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Port):
+            return NotImplemented
+
+        return (self.hub, self.port_number) == (other.hub, other.port_number)
+
+    def __hash__(self) -> int:
+        return hash((self.hub, self.port_number))
