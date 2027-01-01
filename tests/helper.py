@@ -89,7 +89,7 @@ class MockHub(uhubctl.Hub):
             stdout += self.__stdout("New", port_filter=port_number - 1)
 
         fp.register(cmd, stdout=stdout)
-        fp.register(["uhubctl", "-v"], stdout="2.4.0-43-ge1e4d450")
+        fp.register(["uhubctl", "-v"], stdout="2.5.0")
 
 
 @pytest.fixture
