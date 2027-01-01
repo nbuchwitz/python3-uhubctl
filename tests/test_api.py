@@ -98,3 +98,57 @@ def test_interrupted_cycle(fake, monkeypatch):
         Port.from_path("1-1.2", backend=fake).cycle()
 
     assert fake.power[2] is True
+
+
+def test_ports_are_discovered_on_first_use(fake):
+    hub = Hub("1-1", backend=fake)
+    assert fake.calls == []
+
+    assert hub.find_port(2).port_number == 2
+    assert len(hub.ports) == 4
+    assert fake.calls == ["get_devices"]
+
+
+def test_added_ports_are_not_extended(fake):
+    hub = Hub("1-1", backend=fake)
+    hub.add_port(2)
+
+    assert [port.port_number for port in hub.ports] == [2]
+    assert hub.find_port(1) is None
+    assert fake.calls == []
+
+
+def test_ports_are_listed_once(fake):
+    hub = Hub("1-1", backend=fake)
+    port = hub.add_port(2)
+
+    assert hub.add_port("2") is port
+    hub.discover_ports()
+    hub.discover_ports()
+
+    assert sorted(port.port_number for port in hub.ports) == [1, 2, 3, 4]
+    assert hub.find_port(2) is port
+
+
+def test_ports_can_be_replaced(fake):
+    hub = Hub("1-1", backend=fake)
+    hub.ports.clear()
+    assert hub.ports == []
+
+    hub.ports.append(Port(hub, 3))
+    assert [port.port_number for port in hub.ports] == [3]
+    assert fake.calls == ["get_devices"]
+
+
+def test_failed_discovery_is_repeated(fake, monkeypatch):
+    def fail(_):
+        raise UsbHubError
+
+    hub = Hub("1-1", backend=fake)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(fake, "get_devices", fail)
+        with pytest.raises(UsbHubError):
+            hub.ports  # pylint: disable=pointless-statement
+
+    assert len(hub.ports) == 4
