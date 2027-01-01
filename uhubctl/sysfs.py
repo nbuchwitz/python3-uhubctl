@@ -11,7 +11,7 @@ from .backend import Backend, Device, UsbHubError
 try:
     import fcntl
 except ImportError:  # Windows
-    fcntl = None
+    fcntl = None  # type: ignore[assignment]
 
 SYSFS_DEVICES = Path("/sys/bus/usb/devices")
 DEV_USB = Path("/dev/bus/usb")
@@ -48,14 +48,14 @@ def _read(path: Path) -> str:
         return ""
 
 
-def _find_ports(path: str = None) -> Dict[str, Dict[int, Path]]:
+def _find_ports(path: Optional[str] = None) -> Dict[str, Dict[int, Path]]:
     """
     Find the directories of all ports or those of one hub
 
     Returns:
         Directories by hub path and port number
     """
-    hubs = {}
+    hubs: Dict[str, Dict[int, Path]] = {}
 
     for directory in SYSFS_DEVICES.glob("*:*/*-port*"):
         # ports of root hubs are named usb1-port1, others 1-1.4-port1

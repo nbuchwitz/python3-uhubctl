@@ -33,7 +33,7 @@ class UHubCtl(Backend):
         self.timeout = timeout
         self._version: Optional[str] = None
 
-    def _run(self, args: list) -> str:
+    def _run(self, args: List[str]) -> str:
         """
         Run uhubctl and return its output
         """
@@ -82,7 +82,7 @@ class UHubCtl(Backend):
 
         return match is not None and (int(match.group(1)), int(match.group(2))) >= (2, 5)
 
-    def exec(self, args: list = None, description: bool = False) -> list:
+    def exec(self, args: Optional[List[str]] = None, description: bool = False) -> List[str]:
         """
         Run uhubctl and return the lines of its output
 
@@ -160,11 +160,11 @@ class UHubCtl(Backend):
         return ports[port_number]
 
     @staticmethod
-    def _is_on(port: "re.Match") -> bool:
+    def _is_on(port: "re.Match[str]") -> bool:
         return "power" in port.group("status").split()
 
     @staticmethod
-    def _device(port: "re.Match") -> Optional[Device]:
+    def _device(port: "re.Match[str]") -> Optional[Device]:
         if port.group("vid") is None:
             return None
 
