@@ -52,7 +52,7 @@ def test_port_enumeration(mock_hub: MockHub, fp: pytest_subprocess.FakeProcess):
 
 
 def test_no_devices(fp: pytest_subprocess.FakeProcess):
-    fp.register(["uhubctl", "-N"], stdout=["No compatible devices detected!".encode()])
+    fp.register(["uhubctl", "-N"], stderr="No compatible devices detected!\n", returncode=1)
     fp.register(["uhubctl", "-v"], stdout="2.5.0")
 
     hubs = uhubctl.discover_hubs()
