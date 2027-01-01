@@ -95,14 +95,12 @@ class Hub:
         """
         Discover ports for this hub instance
         """
-        pattern = re.compile(r"  Port (\d+): \d{4} ")
-
         for line in UHubCtl.exec(["-l", self.path], description=True):
-            regex = pattern.match(line)
+            regex = Port.PORT_PATTERN.match(line)
 
             if regex:
                 # create Port object and pre-populate cache with line from autodiscovery
-                port = Port(self, regex.group(1), cache=line)
+                port = Port(self, regex.group("port"), cache=line)
                 self.ports.append(port)
 
     def __str__(self) -> str:
@@ -115,7 +113,8 @@ class Port:
     """
 
     PORT_PATTERN = re.compile(
-        r"  Port (?P<port>\d): \d{4} (?P<status>[a-z ]+)\s?(\[(?:(?P<vid>[a-f0-9]{4}):(?P<pid>[a-f0-9]{4})\s?(?P<description>.*)?)\])?"
+        r"  Port (?P<port>\d+): [0-9a-f]{4}(?P<status>[^\[]*?)"
+        r"(?:\s*\[(?:(?P<vid>[0-9a-f]{4}):(?P<pid>[0-9a-f]{4})\s?(?P<description>.*))?\])?\s*$"
     )
 
     def __init__(self, hub: Hub, port_number: int, cache: str = None):
@@ -145,7 +144,7 @@ class Port:
             if reg:
                 if int(reg.group("port")) != self.port_number:
                     continue
-                status = "power" in reg.group("status")
+                status = "power" in reg.group("status").split()
 
         if status is None:
             raise Exception()
